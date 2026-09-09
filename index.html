@@ -512,6 +512,7 @@ function App() {
     var _9 = useState(""), exportEmail = _9[0], setExportEmail = _9[1];
     var fileInputRef = useRef(null);
     var taskImageInputRef = useRef(null);
+    var autoCleanupDone = useRef(false);
     useEffect(function () {
         var unsub = auth.onAuthStateChanged(function (u) { setUser(u); setLoadingAuth(false); });
         var handleVisibility = function () {
@@ -625,6 +626,40 @@ function App() {
         });
         return docs;
     }, [records, docTab, docRankTab]);
+    var authorLastActivity = useMemo(function () {
+        var activity = {};
+        records.forEach(function (r) {
+            if (r.author && r.date) {
+                if (!activity[r.author] || r.date > activity[r.author]) {
+                    activity[r.author] = r.date;
+                }
+            }
+        });
+        return activity;
+    }, [records]);
+    var sortedAuthors = useMemo(function () {
+        return meta.authors.slice().sort(function (a, b) {
+            var dateA = authorLastActivity[a] || '';
+            var dateB = authorLastActivity[b] || '';
+            if (dateB > dateA) return 1;
+            if (dateA > dateB) return -1;
+            return a.localeCompare(b, 'zh-TW');
+        });
+    }, [meta.authors, authorLastActivity]);
+    useEffect(function () {
+        if (!user || autoCleanupDone.current || meta.authors.length === 0 || records.length === 0) return;
+        autoCleanupDone.current = true;
+        var d = new Date();
+        d.setDate(d.getDate() - 60);
+        var cutoff = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        var inactive = meta.authors.filter(function (a) {
+            var last = authorLastActivity[a];
+            return last && last < cutoff;
+        });
+        if (inactive.length > 0) {
+            updateSettings({ authors: meta.authors.filter(function (a) { return !inactive.includes(a); }) });
+        }
+    }, [user, records, meta.authors, authorLastActivity]);
     var handleDocSubmit = function () {
         var args_1 = [];
         for (var _i = 0; _i < arguments.length; _i++) {
@@ -973,7 +1008,7 @@ function App() {
                         React.createElement("label", { className: "text-xs font-bold text-slate-400 ml-1" }, "\u767C\u6587\u8005"),
                         React.createElement("select", { className: "input-ios", value: form.author, onChange: function (e) { return handleAuthorChange(e.target.value); } },
                             React.createElement("option", { value: "", disabled: true }, "\u9078\u64C7\u767C\u6587\u8005"),
-                            meta.authors.map(function (a) { return React.createElement("option", { key: a, value: a }, a); })))),
+                            sortedAuthors.map(function (a) { return React.createElement("option", { key: a, value: a }, a); })))),
                 React.createElement("div", { className: "grid grid-cols-2 gap-3" },
                     React.createElement("div", { className: "space-y-1" },
                         React.createElement("label", { className: "text-xs font-bold text-slate-400 ml-1" }, "\u4EE3\u5B57"),
@@ -1157,12 +1192,28 @@ function App() {
                                     return [2 /*return*/];
                             }
                         }); }); } }, "\u65B0\u589E")),
-                React.createElement("div", { className: "space-y-2 max-h-60 overflow-y-auto no-scrollbar" }, meta.authors.map(function (a) {
+                React.createElement("div", { className: "space-y-2 max-h-72 overflow-y-auto no-scrollbar" }, sortedAuthors.map(function (a) {
                     var _a, _b, _c;
+                    var lastDate = authorLastActivity[a];
+                    var activityLabel, activityColor;
+                    if (!lastDate) {
+                        activityLabel = "尚無發文紀錄";
+                        activityColor = "text-slate-400";
+                    } else {
+                        var todayMs = new Date().setHours(0, 0, 0, 0);
+                        var parts = lastDate.split('-');
+                        var lastMs = new Date(+parts[0], +parts[1] - 1, +parts[2]).getTime();
+                        var days = Math.floor((todayMs - lastMs) / 86400000);
+                        activityLabel = days === 0 ? "今天" : days + " 天前";
+                        activityColor = days >= 50 ? "text-red-500" : days >= 35 ? "text-amber-500" : "text-green-600";
+                        if (days >= 50) activityLabel += "  ⚠ 即將自動刪除";
+                    }
                     return (React.createElement("div", { key: a, className: "flex flex-col gap-1 p-2 bg-slate-50 rounded-lg" },
                         React.createElement("div", { className: "flex justify-between items-center" },
-                            React.createElement("span", { className: "font-bold" }, a),
-                            React.createElement("button", { className: "text-red-400", onClick: function () { return __awaiter(_this, void 0, void 0, function () { var _a; return __generator(this, function (_b) {
+                            React.createElement("div", null,
+                                React.createElement("div", { className: "font-bold text-sm" }, a),
+                                React.createElement("div", { className: "text-[11px] " + activityColor }, "最後發文：" + activityLabel)),
+                            React.createElement("button", { className: "text-red-400 pl-2", onClick: function () { return __awaiter(_this, void 0, void 0, function () { var _a; return __generator(this, function (_b) {
                                     switch (_b.label) {
                                         case 0:
                                             _a = confirm("刪除?");
@@ -1182,7 +1233,7 @@ function App() {
                                 React.createElement("datalist", { id: "codeList" }, (_b = meta.codes) === null || _b === void 0 ? void 0 : _b.map(function (c) { return React.createElement("option", { key: c, value: c }); })))) : (React.createElement("div", { className: "flex flex-1 justify-between items-center cursor-pointer", onClick: function () { return setEditingAuthorDefault(a); } },
                                 React.createElement("span", { className: "text-xs font-bold text-blue-600" }, ((_c = meta.authorDefaults) === null || _c === void 0 ? void 0 : _c[a]) || "未設定"),
                                 React.createElement("i", { className: "fas fa-edit text-[10px] text-slate-300" }))))));
-                }))),
+                })))),
             React.createElement("div", { className: "bg-white p-5 rounded-2xl shadow-sm space-y-4" },
                 React.createElement("h2", { className: "font-bold text-slate-800 border-b pb-2" }, "\u696D\u52D9\u5206\u985E\u8A2D\u5B9A"),
                 React.createElement("div", { className: "flex gap-2" },

@@ -205,6 +205,11 @@ var getTodayLocalDateString = function () {
     var day = String(now.getDate()).padStart(2, '0');
     return "".concat(year, "-").concat(month, "-").concat(day);
 };
+var getNumSuffix = function (number) {
+    if (!number) return "000";
+    var str = String(number);
+    return parseInt(str.slice(-7), 10) >= 1000 ? str.slice(-5) : str.slice(-3);
+};
 var compressImage = function (file, maxWidth) {
     if (maxWidth === void 0) { maxWidth = 1000; }
     return new Promise(function (resolve) {
@@ -271,7 +276,7 @@ var RecordItem = memo(function (_a) {
         e.stopPropagation();
         var date = new Date(r.date);
         var dateText = "".concat(date.getMonth() + 1, "/").concat(date.getDate());
-        var numSuffix = r.number ? String(r.number).slice(-3) : "000";
+        var numSuffix = getNumSuffix(r.number);
         var subSuffix = (r.docType !== '一般公文' && r.subNumber) ? "(".concat(r.subNumber, "\u865F)") : '';
         var text = "".concat(dateText).concat(r.code || '').concat(numSuffix, "\u865F").concat(subSuffix, "\uFF1A").concat(r.subject);
         if (navigator.clipboard && window.isSecureContext) {
@@ -466,7 +471,7 @@ function App() {
         var textToCopy = selected.map(function (r) {
             var date = new Date(r.date);
             var dateText = "".concat(date.getMonth() + 1, "/").concat(date.getDate());
-            var numSuffix = r.number ? String(r.number).slice(-3) : "000";
+            var numSuffix = getNumSuffix(r.number);
             var subSuffix = (r.docType !== '一般公文' && r.subNumber) ? "(".concat(r.subNumber, "\u865F)") : '';
             return "".concat(dateText).concat(r.code || '').concat(numSuffix, "\u865F").concat(subSuffix, "\uFF1A").concat(r.subject);
         }).join('\n');
